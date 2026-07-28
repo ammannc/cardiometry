@@ -1,0 +1,41 @@
+[project]
+name = "cardiometry"
+version = "1.0.0"
+description = "open-source computation of quantitative parameters in cardiovascular magnetic resonance"
+authors = [
+  {name = "Clemens Ammann", email = "clemens.ammann@charite.de"},
+  {name = "Thomas Hadler"},
+  {name = "Philine Reisdorf"},
+  {name = "Richard Hickstein"},
+  {name = "Halil Noyan"},
+  {name = "Jeanette Schulz-Menger"}
+]
+requires-python = ">=3.10"
+dependencies = [
+  "pydicom>=3.0",
+  "matplotlib>=3.6",
+  "shapely>=2.0",
+  "rasterio",
+  "nibabel"
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.optional-dependencies]
+gui = ["PyQt6"]
+
+[project.urls]
+Repository = "https://github.com/ammannc/cardiometry"
+Issues = "https://github.com/ammannc/cardiometry/issues"
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+line-length = 99
+extend-ignore = ["E701", "E401", "E741"]
+
+[tool.ruff.format]
+quote-style = 'single'

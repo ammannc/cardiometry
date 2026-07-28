@@ -1,0 +1,7 @@
+*-checkpoint*
+*pycache*
+*.DS_Store
+*.log
+*.nova
+*.egg-info/
+.vscode/*
