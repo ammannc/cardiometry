@@ -141,3 +141,26 @@ from cardiometry.result import Result
 Result(sax.LV).formatted      # nicely formatted dict
 Result(maps.evaluation).json  # JSON serialization
 ```
+
+## Citation
+
+If you use Cardiometry in your research, please cite:
+
+> Ammann, C., Hadler, T., Reisdorf, P., Hickstein, R., Noyan, H., & Schulz-Menger, J. (2026).
+> Cardiometry: open-source research software for computing quantitative parameters in cardiac MRI.
+> *European Radiology Cardiovascular and Thoracic*, 1(1), 21.
+> https://doi.org/10.1007/s44449-026-00015-0
+
+```bibtex
+@article{Ammann2026Cardiometry,
+    author  = {Ammann, Clemens and Hadler, Thomas and Reisdorf, Philine and Hickstein, Richard and Noyan, Halil and Schulz-Menger, Jeanette},
+    title   = {{Cardiometry}: open-source research software for computing quantitative parameters in cardiac {MRI}},
+    journal = {European Radiology Cardiovascular and Thoracic},
+    year    = {2026},
+    volume  = {1},
+    number  = {1},
+    pages   = {21},
+    doi     = {10.1007/s44449-026-00015-0},
+    url     = {https://doi.org/10.1007/s44449-026-00015-0}
+}
+```
