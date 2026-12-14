@@ -88,13 +88,13 @@ class Annotation(Generic[G]):
 
 @dataclass
 class LAXAnnotation(Annotation[LineString]):
-    valve_tip: Point | None = None
+    valve_tip: Point = Point()
 
     def __post_init__(self):
         assert isinstance(self.geom, LineString),\
             f'geom {type(self.geom)} should be LineString'
-        assert isinstance(self.valve_tip, (Point, type(None))),\
-            f'valve_tip {type(self.valve_tip)} should be Point or None'
+        assert isinstance(self.valve_tip, Point),\
+            f'valve_tip {type(self.valve_tip)} should be Point'
 
     def plot(self, ax: Axes, **kwargs) -> None:
         p1, p2 = self.geom.coords[0], self.geom.coords[-1]

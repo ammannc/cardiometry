@@ -678,19 +678,28 @@ class LAXMonoplane(Stack[Image]):
     def _baso_apical_length(
         self, phase: int, cont: str,
         method: Literal['LANDMARKS', 'EXTENT'] = config['DEFAULT']['LAXVolumeMethod'] # type: ignore
-    ) -> float | None:
+    ) -> float:
         image = self[phase, 0]
         anno = cast(LAXAnnotation, image.anno[cont])
         if method == 'LANDMARKS':
+            if anno.geom.is_closed:
+                logger.error(f'{self.patient.PatientName}: {cont} volume calculation in phase {phase} '
+                             'uses a closed contour without LAX base landmarks')
+                return nan
             base_center = midpoint(Point(anno.geom.coords[0]), Point(anno.geom.coords[-1]))
             return Hd(base_center, anno.geom, image.PixelSpacing)
         if method == 'EXTENT':
             if (name := f'{cont[:2]}_extent') not in image.anno:
                 logger.error(f'{self.patient.PatientName}: No {name} '
                              f'for {cont} volume calculation in phase {phase}')
-                return None
-            *base, apex = image.anno[name].geom.geoms
-            base_center = midpoint(*base)
+                return nan
+            points = image.anno[name].geom.geoms
+            if len(points) != 3:
+                logger.error(f'{self.patient.PatientName}: {name} must contain two base points '
+                             f'and one apex for {cont} volume calculation in phase {phase}')
+                return nan
+            base1, base2, apex = points
+            base_center = midpoint(base1, base2)
             base_center, apex = scale(image.PixelSpacing, base_center, apex)
             return base_center.distance(apex)
 
@@ -699,7 +708,8 @@ class LAXMonoplane(Stack[Image]):
         image = self[phase, 0]
         anno = cast(LAXAnnotation, image.anno[cont])
         if not anno.valve_tip:
-            raise ValueError(f'Missing valve tip for {cont}: change config "UseLAXValve" to False?')
+            logger.warning(f'{self.patient.PatientName}: {cont} in phase {phase} has no valve tip')
+            return 0, 0
         p1, p2, p3 = scale(
             image.PixelSpacing,
             Point(anno.geom.coords[0]),
@@ -739,7 +749,7 @@ class LAXMonoplane(Stack[Image]):
         area = image.area_by_geom(cont)
         if not area: return 0
         L = self._baso_apical_length(phase, cont)
-        if not L: return 0
+        if math.isnan(L): return 0
         volume = ((8/(3*math.pi)) * area**2 / L) / 1000
         if cont != 'lv_lax_epi':
             volume += self.valve_volume_by_phase(phase, cont)
@@ -799,7 +809,7 @@ class LAXBiplane:
         if not (area1 and area2): return 0
         L1 = self.LAX1._baso_apical_length(phase, cont)
         L2 = self.LAX2._baso_apical_length(phase, cont)
-        if not (L1 and L2): return 0
+        if math.isnan(L1) or math.isnan(L2): return 0
         volume = ((8/(3*math.pi)) * area1 * area2 / ((L1+L2)/2)) / 1000
         if cont != 'lv_lax_epi':
             volume += self.valve_volume_by_phase(phase, cont)

@@ -292,6 +292,7 @@ class MappingEvaluation:
     def __init__(self, image_cls: 'Mapping') -> None:
         self.image_cls = image_cls
         self.lvm = image_cls.anno['lv_myo'].geom if 'lv_myo' in image_cls.anno else Polygon()
+        self.ref = image_cls.anno['sax_ref'].geom if 'sax_ref' in image_cls.anno else Point()
         assert len(self.lvm.interiors) <= 1, 'LVM contains more than one interior'
 
     @cached_property
@@ -304,8 +305,7 @@ class MappingEvaluation:
     @cached_property
     def angle(self) -> float:
         """angle in degrees for the right ventricular insertion point"""
-        if 'sax_ref' not in self.image_cls.anno: return nan
-        return math.degrees(angle_between_points(self.centr, self.image_cls.anno['sax_ref'].geom))
+        return math.degrees(angle_between_points(self.centr, self.ref))
 
     def _pixel_values(self, geom: Polygon) -> tuple[npt.NDArray, npt.NDArray]:
         weights = rasterize_weights(geom, self.image_cls.pixel_array.shape)
@@ -321,6 +321,7 @@ class MappingEvaluation:
             raise ValueError(f'{self.image_cls.patient.PatientName}: {e}')
 
     def _time(self, geom: Polygon) -> UnitMeanStd:
+        if not geom: return UnitMeanStd(nan, nan, 'ms', min=nan, max=nan, area=UnitFloat(nan, 'cm²'))
         weights, rel_img = self._pixel_values(geom)
         mean = weighted_mean(rel_img, weights)
         std = weighted_std(rel_img, weights, mean)
@@ -345,13 +346,13 @@ class MappingEvaluation:
         Returns:
             list[UnitMeanStd]: list of mean relaxation times per segment (segments are counted clockwise)
         """
-        if not self.lvm or 'sax_ref' not in self.image_cls.anno:
+        if not self.lvm or not self.ref:
             return [
                 UnitMeanStd(nan, nan, 'ms', min=nan, max=nan, area=UnitFloat(nan, 'cm²'))
                 for _ in range(n_segments)
             ]
         lvm = self._offset(offset)
-        segs = polygon_segments(lvm, n_segments, self.image_cls.anno['sax_ref'].geom, self.centr)
+        segs = polygon_segments(lvm, n_segments, self.ref, self.centr)
         self.image_cls.anno['segments'] = Annotation(GeometryCollection(segs))
         return [self._time(seg) for seg in segs]
 
@@ -364,7 +365,8 @@ class MappingEvaluation:
         Returns:
             UnitMeanStd: mean realaxation time
         """
-        return self.segments(1, offset)[0]
+        lvm = self._offset(offset)
+        return self._time(lvm)
 
     @cached_property
     def bloodpool(self) -> UnitMeanStd:
