@@ -1,5 +1,9 @@
 # Cardiometry
 
+Cardiometry offers an open framework for calculating quantitative cardiac MRI parameters for research purposes from DICOM images and corresponding segmentations. For more information, read the [publication](https://doi.org/10.1007/s44449-026-00015-0) in European Radiology Cardiovascular and Thoracic.  
+
+*Research use only, not a medical device.*  
+
 ## Installation
 
 Install the latest Python version or use an existing environment with version 3.10 or higher. Clone the repository and install with pip.
@@ -10,8 +14,10 @@ cd cardiometry
 pip install -e .
 ```
 
-For interactive plotting in IPython (jupyter) configure matplotlib to use the QT backend.
-
+For the Qt-based GUI install the respective dependencies and configure matplotlib to use the QT backend.
+```bash
+pip install -e ".[gui]"
+```
 ```python
 %matplotlib qt   # before any import
 ```
@@ -21,7 +27,7 @@ For interactive plotting in IPython (jupyter) configure matplotlib to use the QT
 Check and adjust the configuration file
 
 ```
-config.ini
+src/cardiometry/config.ini
 ```
 
 ## Quick Start
@@ -59,6 +65,7 @@ To support type hints cast the ImageAnnotation instance to Annotations
 
 ```python
 from cardiometry.annotation import Annotations
+from typing import cast
 
 anno = cast(Annotations, anno)
 
@@ -106,9 +113,9 @@ lax.RA.EF_H     # RA ejection fraction indexed by height
 MappingStack and LGEStack classes provide evaluations in their evaluation property.
 
 ```python
-maps.evaluation.AHA()                     # default safety rim
-maps.evaluation.Global(rim=(0.05, 0.20))  # 5% rim from endocardial and 20% from epicardial
-lges.evaluation.enhancement('6SD')        # Scar percentage and volume by 6SD method
+maps.evaluation.AHA()                        # default safety rim
+maps.evaluation.Global(offset=(0.05, 0.20))  # 5% offset from endocardial and 20% from epicardial
+lges.evaluation.enhancement('6SD')           # Scar percentage and volume by 6SD method
 ```
 
 Using the plot() method will visualize most classes in a meaningful way:

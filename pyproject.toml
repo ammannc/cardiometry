@@ -16,11 +16,16 @@ dependencies = [
   "matplotlib>=3.6",
   "shapely>=2.0",
   "rasterio",
-  "nibabel"
+  "nibabel",
+  "numpy",
+  "typing_extensions"
 ]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+cardiometry = ["config.ini"]
 
 [project.optional-dependencies]
 gui = ["PyQt6"]
