@@ -318,7 +318,7 @@ class MappingEvaluation:
         try:
             return relative_erosion(self.lvm, offset[0], offset[1], self.centr)
         except Exception as e:
-            raise ValueError(f'{self.image_cls.patient.PatientName}: {e}')
+            raise ValueError(f'{self.image_cls.StudyInstanceUID}: {e}')
 
     def _time(self, geom: Polygon) -> UnitMeanStd:
         if not geom: return UnitMeanStd(nan, nan, 'ms', min=nan, max=nan, area=UnitFloat(nan, 'cm²'))
@@ -480,8 +480,7 @@ class LGEEvaluation:
         """return threshold by full width at half maximum from an enhancement reference region"""
         if ('lge_ref' not in self.image_cls.anno
             or self.image_cls.anno['lge_ref'].geom.is_empty):
-            patient = self.image_cls.patient.PatientName
-            logger.info(f'{patient}: No enhancement reference contour for threshold by FWHM')
+            logger.info(f'{self.image_cls.StudyInstanceUID}: No enhancement reference contour for threshold by FWHM')
             return -1
         image = self.image_cls.get_image()
         ref_weights = self.image_cls.anno['lge_ref'].to_weights(image.shape) # type: ignore
@@ -494,8 +493,7 @@ class LGEEvaluation:
         """return mean and standard deviation from a remote region of healthy myocardium"""
         if ('myo_ref' not in self.image_cls.anno
             or self.image_cls.anno['myo_ref'].geom.is_empty):
-            patient = self.image_cls.patient.PatientName
-            logger.info(f'{patient}: No myocardium reference contour for threshold by nSD')
+            logger.info(f'{self.image_cls.StudyInstanceUID}: No myocardium reference contour for threshold by nSD')
             return -1, 0
         image = self.image_cls.get_image()
         ref_weights = self.image_cls.anno['myo_ref'].to_weights(image.shape) # type: ignore
@@ -526,7 +524,7 @@ class LGEEvaluation:
             return self.FWHM
         if m := re.match(r'^(-?\d+(\.\d+)?)SD$', method):
             return int(round(self.nSD[0] + float(m.group(1)) * self.nSD[1], 0))
-        logger.error(f'{self.image_cls.patient.PatientName}: No valid method {method}')
+        logger.error(f'{self.image_cls.StudyInstanceUID}: No valid method {method}')
         return -1
 
     def _add_annotation(self, from_cont: str, threshold: int, name: str):
@@ -540,8 +538,7 @@ class LGEEvaluation:
             if val == 1 and g['type'] == 'Polygon':
                 geoms.append(geometry.shape(g))
             elif val:
-                patient = self.image_cls.patient.PatientName
-                logger.warning(f'{patient}: Strange geometry: {g["type"]}')
+                logger.warning(f'{self.image_cls.StudyInstanceUID}: Strange geometry: {g["type"]}')
         geom = (
             intersection(
                 self.image_cls.anno[from_cont].geom,
@@ -554,8 +551,7 @@ class LGEEvaluation:
             geoms = [g for g in geom.geoms if g.geom_type == 'Polygon']
             if geoms: geom = MultiPolygon(geoms) if len(geoms) > 1 else geoms[0]
         if not (geom and isinstance(geom, (Polygon, MultiPolygon))):
-            patient = self.image_cls.patient.PatientName
-            logger.info(f'{patient}: No pixel values above threshold {threshold} for {name}')
+            logger.info(f'{self.image_cls.StudyInstanceUID}: No pixel values above threshold {threshold} for {name}')
             geom = Polygon()
         self.image_cls.anno[name] = ThresholdAnnotation(geom, threshold)
 

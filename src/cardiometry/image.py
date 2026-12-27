@@ -25,7 +25,7 @@ from cardiometry.annotation import (
 from cardiometry.metric import Hd
 from cardiometry.types import UnitFloat, Modality
 from cardiometry.utils.interactive import Plot
-from cardiometry.utils.colors import t1_cmap, t2_cmap
+from cardiometry.utils.colors import t1_cmap, t2_cmap, ecv_cmap
 from cardiometry.utils.dicom import cast_tag, image_tags, read_frame
 from cardiometry.utils.geometry import midpoint, positions_by_lax_reference, scale
 from cardiometry.utils.statistics import BodySurfaceArea
@@ -372,7 +372,9 @@ class Mapping(Image):
         elif value == Modality.T2:
             cmap = t2_cmap
             norm = Normalize(0, 120)
-        # TODO: add ECV
+        else: # ECV
+            cmap = ecv_cmap
+            norm = Normalize(0, 100)
         self._modality = value
         self.plot = partial(
             self.plot, cmap=cmap, set_data=False, norm=norm
@@ -407,7 +409,7 @@ class Mapping(Image):
 
 @dataclass
 class LGE(Image):
-    _apply_windowing: bool = False
+    _apply_windowing: ClassVar[bool] = False
 
     def __post_init__(self) -> None:
         self.evaluation = LGEEvaluation(self)
@@ -415,7 +417,7 @@ class LGE(Image):
 
 @dataclass
 class Fat(Image):
-    _apply_windowing: bool = False
+    _apply_windowing: ClassVar[bool] = False
 
     def __post_init__(self) -> None:
         self.evaluation = FatEvaluation(self)
@@ -480,7 +482,7 @@ class Stack(Generic[IT]):
         if isinstance(key, tuple): return self.p_s_mapping[key]
         if isinstance(key, str): return self.sop_mapping[key]
         if isinstance(key, int): return self.images[key]
-        raise KeyError(f'{self.patient.PatientName}: {key} does not exist')
+        raise KeyError(f'{key} does not exist')
 
     def __contains__(self, key: IT | str) -> bool:
         return key in self.images or key in self.sop_mapping
@@ -497,17 +499,15 @@ class Stack(Generic[IT]):
             for i in self.images
         }
         if len(IOPs) != 1:
-            patient = self.images[0].patient.PatientName
-            raise ValueError(f'{patient}: Arbitrary orientations {IOPs}')
+            raise ValueError(f'Arbitrary orientations {IOPs}')
 
     def _make_stack(self) -> None:
         self._check_orientation()
         slices = Counter([i.SliceLocation for i in self.images])
 
         if len(set(slices.values())) != 1:
-            patient = self.images[0].patient.PatientName
             raise ValueError(
-                f'{patient}: Arbitrary number of phases or duplicate series {slices}'
+                f'Arbitrary number of phases or duplicate series {slices}'
             )
 
         self.n_phases = next(iter(slices.values()))
@@ -525,9 +525,8 @@ class Stack(Generic[IT]):
             len(set(instances)) != len(instances)
             for instances in instances_per_slice.values()
         ):
-            patient = self.images[0].patient.PatientName
             raise ValueError(
-                f'{patient}: multiple instances at same slice location {instances_per_slice}'
+                f'Multiple instances at same slice location {instances_per_slice}'
             )
 
         for i in self:
@@ -543,9 +542,8 @@ class Stack(Generic[IT]):
 
         rounded_spacings = {round(spacing, 1) for spacing in self.spacings}
         if len(rounded_spacings) > 1:
-            patient = self.images[0].patient.PatientName
             logger.warning(
-                f'{patient}: Arbitrary slice spacing: {rounded_spacings}; locations: {slices}'
+                f'{self.images[0].StudyInstanceUID}: Arbitrary slice spacing: {rounded_spacings}; locations: {slices}'
             )
 
     def _areas_by_phase(self, phase: int, cont: str) -> list[float]:
@@ -667,7 +665,7 @@ class LAXMonoplane(Stack[Image]):
         super().__init__(images)
         if self.n_slices != 1:
             raise ValueError(
-                f'{self.patient.PatientName}: Too many slices ({self.n_phases}) for LAX'
+                f'Too many slices ({self.n_phases}) for LAX'
             )
         self.LV = LVLAXEvaluation(self)
         self.LA = LAEvaluation(self)
@@ -683,19 +681,19 @@ class LAXMonoplane(Stack[Image]):
         anno = cast(LAXAnnotation, image.anno[cont])
         if method == 'LANDMARKS':
             if anno.geom.is_closed:
-                logger.error(f'{self.patient.PatientName}: {cont} volume calculation in phase {phase} '
+                logger.error(f'{self.images[0].StudyInstanceUID}: {cont} volume calculation in phase {phase} '
                              'uses a closed contour without LAX base landmarks')
                 return nan
             base_center = midpoint(Point(anno.geom.coords[0]), Point(anno.geom.coords[-1]))
             return Hd(base_center, anno.geom, image.PixelSpacing)
         if method == 'EXTENT':
             if (name := f'{cont[:2]}_extent') not in image.anno:
-                logger.error(f'{self.patient.PatientName}: No {name} '
+                logger.error(f'{self.images[0].StudyInstanceUID}: No {name} '
                              f'for {cont} volume calculation in phase {phase}')
                 return nan
             points = image.anno[name].geom.geoms
             if len(points) != 3:
-                logger.error(f'{self.patient.PatientName}: {name} must contain two base points '
+                logger.error(f'{self.images[0].StudyInstanceUID}: {name} must contain two base points '
                              f'and one apex for {cont} volume calculation in phase {phase}')
                 return nan
             base1, base2, apex = points
@@ -708,7 +706,7 @@ class LAXMonoplane(Stack[Image]):
         image = self[phase, 0]
         anno = cast(LAXAnnotation, image.anno[cont])
         if not anno.valve_tip:
-            logger.warning(f'{self.patient.PatientName}: {cont} in phase {phase} has no valve tip')
+            logger.warning(f'{self.images[0].StudyInstanceUID}: {cont} in phase {phase} has no valve tip')
             return 0, 0
         p1, p2, p3 = scale(
             image.PixelSpacing,
@@ -772,7 +770,7 @@ class LAXBiplane:
         area1 = self.LAX1[phase, 0].area_by_geom(cont)
         area2 = self.LAX2[phase, 0].area_by_geom(cont)
         if bool(area1) is not bool(area2):
-            logger.error(f'{self.patient.PatientName}: Cannot calculate biplane area '
+            logger.error(f'{self.LAX1.images[0].StudyInstanceUID}: Cannot calculate biplane area '
                          f'for {cont} in phase {phase} due to missing contours in one view')
         return [(area1 + area2) / 2 if area1 and area2 else 0]
 
@@ -804,7 +802,7 @@ class LAXBiplane:
         area1 = self.LAX1[phase, 0].area_by_geom(cont)
         area2 = self.LAX2[phase, 0].area_by_geom(cont)
         if bool(area1) != bool(area2):
-            logger.error(f'{self.patient.PatientName}: Cannot calculate biplane volume '
+            logger.error(f'{self.LAX1.images[0].StudyInstanceUID}: Cannot calculate biplane volume '
                          f'for {cont} in phase {phase} due to missing contours in one view')
         if not (area1 and area2): return 0
         L1 = self.LAX1._baso_apical_length(phase, cont)
@@ -822,9 +820,9 @@ class MappingStack(Stack[Mapping]):
     ) -> None:
         super().__init__(images)  # resorts images
         if self.n_phases != 1:
-            raise ValueError(f'{self.patient.PatientName}: Too many phases ({self.n_phases})')
+            raise ValueError(f'Too many phases ({self.n_phases})')
         if len(set(i.modality for i in self)) > 1:
-            raise ValueError(f'{self.patient.PatientName}: Multiple mapping modalities')
+            raise ValueError('Multiple mapping modalities')
         self.modality = self[0].modality
         self._lax_ref = lax_ref
         self._set_position()
@@ -839,8 +837,9 @@ class MappingStack(Stack[Mapping]):
         cls: type[Self], paths: Sequence[str],
         annos: str | dict[str, ImageAnnotation] | None = None,
         lax_ref: Image | None = None,
+        **kwargs
     ) -> Self:
-        return super().from_paths(paths, annos, lax_ref=lax_ref)
+        return super().from_paths(paths, annos, lax_ref=lax_ref, **kwargs)
 
     def _check_orientation(self):
         plane_normals = list({i.Normal for i in self.images})
@@ -850,12 +849,11 @@ class MappingStack(Stack[Mapping]):
             for a, b in zip(plane_normals[:-1], plane_normals[1:])
         ]
         if any([v > 0.1 for v in plane_angles]):
-            patient = self.images[0].patient.PatientName
-            raise ValueError(f'{patient}: Plane angles differ by > 0.1 rad: {plane_angles}')
+            raise ValueError(f'Plane angles differ by > 0.1 rad: {plane_angles}')
 
     def _set_position(self):
         def _guess_positions() -> list[float | None]:
-            logger.warning(f'{self.patient.PatientName}: Guessing map positions is discouraged; '
+            logger.warning(f'{self.images[0].StudyInstanceUID}: Guessing map positions is discouraged; '
                            'please provide a suitable LAX reference')
             if len(self) >= 3:
                 mean_spacing = sum(self.spacings) / len(self)
@@ -866,7 +864,7 @@ class MappingStack(Stack[Mapping]):
             pos_by_desc = [i._guess_position() for i in self.images]
             if (any([p is None for p in pos_by_desc]) or pos_by_desc != sorted(pos_by_desc)): # type: ignore
                 return pos_by_desc
-            logger.error(f'{self.patient.PatientName}: Could not guess positions')
+            logger.error(f'{self.images[0].StudyInstanceUID}: Could not guess positions')
             return []
 
         positions = (positions_by_lax_reference(self.images, self.lax_ref)
@@ -879,7 +877,7 @@ class LGEStack(Stack[LGE]):
     def __init__(self, images: list[LGE], lax_ref: IT | None = None) -> None:
         super().__init__(images)  # resorts images
         if self.n_phases != 1:
-            raise ValueError(f'{self.patient.PatientName}: Too many phases: {self.n_phases}')
+            raise ValueError(f'Too many phases: {self.n_phases}')
         self.evaluation = LGEStackEvaluation(self)
 
 
@@ -887,5 +885,5 @@ class FatStack(Stack[Fat]):
     def __init__(self, images: list[Fat]) -> None:
         super().__init__(images)  # resorts images
         if self.n_phases != 1:
-            raise ValueError(f'{self.patient.PatientName}: Too many phases: {self.n_phases}')
+            raise ValueError(f'Too many phases: {self.n_phases}')
         self.evaluation = FatStackEvaluation(self)

@@ -55,6 +55,18 @@ t2_colors = {
     120: [255, 255, 255],
 }
 
+ecv_colors = {
+    0:   [0,   0,   0  ],
+    15:  [0,   0,   33 ],
+    22:  [96,  0,   226],
+    27:  [161, 0,   190],
+    35:  [229, 56,  7  ],
+    45:  [255, 135, 0  ],
+    55:  [255, 200, 0  ],
+    70:  [253, 251, 48 ],
+    100: [255, 255, 237],
+}
+
 ibm_colors = [
     [255, 176, 0  ],
     [254, 97,  0  ],
@@ -69,6 +81,10 @@ t1_cmap = LinearSegmentedColormap.from_list(
 
 t2_cmap = LinearSegmentedColormap.from_list(
     'T2 LUT', [(k / 120, tuple(c / 255 for c in v)) for k, v in t2_colors.items()]
+)
+
+ecv_cmap = LinearSegmentedColormap.from_list(
+    'ECV LUT', [(k / 100, tuple(c / 255 for c in v)) for k, v in ecv_colors.items()]
 )
 
 ibm_colorblind = ListedColormap(
