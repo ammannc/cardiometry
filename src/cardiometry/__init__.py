@@ -42,12 +42,18 @@ class ColorFormatter(logging.Formatter):
 
 logger = logging.getLogger('cardiometry')
 logger.setLevel(config['LOGGING']['Level'])
+
 ch = logging.StreamHandler()
-fh = logging.FileHandler('cardiometry.log')
 ch.setFormatter(ColorFormatter('%(name)s:%(levelname)s - %(message)s'))
-fh.setFormatter(logging.Formatter('%(name)s:%(levelname)s - %(message)s'))
 logger.addHandler(ch)
-logger.addHandler(fh)
+
+log_file = config['LOGGING'].get('LogFile', '').strip()
+if log_file:
+    log_file = os.path.expanduser(log_file)
+    os.makedirs(os.path.dirname(os.path.abspath(log_file)), exist_ok=True)
+    fh = logging.FileHandler(log_file, delay=True)
+    fh.setFormatter(logging.Formatter('%(asctime)s %(name)s:%(levelname)s - %(message)s'))
+    logger.addHandler(fh)
 
 if int(config['DEFAULT']['IgnorePapillaryMuscles']):
     logger.info('Papillary muscles will be ignored by configuration')
